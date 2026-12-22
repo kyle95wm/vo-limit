@@ -2,10 +2,10 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "UpdateChecker.h"
+#include "VOLimitDSP.h"
 
-// Skeleton processor: one "Gain" knob and an internal, automatable Bypass that
-// is also exposed as the host's bypass parameter. Replace the DSP; keep the
-// bypass parameter, the state handling and the shared UpdateChecker member.
+// VOLimit: one Ceiling knob on a true-peak limiter that adds no gain of its own,
+// plus Match, which restores the loudness lost to limiting (see VOLimitDSP.h).
 class VOLimitProcessor : public juce::AudioProcessor
 {
 public:
@@ -14,6 +14,7 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
+    void reset() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
@@ -43,15 +44,45 @@ public:
 
     // Parameter IDs are part of saved sessions and automation: never rename
     // one after a release (add a new ID instead).
-    static constexpr const char* gainId   = "gain";
-    static constexpr const char* bypassId = "bypass";
+    static constexpr const char* ceilingId = "ceiling";
+    static constexpr const char* matchId   = "match";
+    static constexpr const char* bypassId  = "bypass";
+
+    // Written by the audio thread, read by the editor.
+    struct Readings
+    {
+        std::atomic<float> outPeak[volimit::kMaxChannels] {};   // true peak since last read (linear)
+        std::atomic<float> maxTruePeak { 0.0f };                // since the last reset (linear)
+        std::atomic<float> reduction { 0.0f };                  // max since last read, dB (positive)
+        std::atomic<float> matchDb { 0.0f };                    // gain Match is applying now
+        std::atomic<int> channels { 2 };
+    };
+    Readings readings;
+    void resetMaxTruePeak() noexcept { clearMaxPeak.store (true); }
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    void clearAudio() noexcept;
 
-    std::atomic<float>* gainParam = nullptr;
+    std::atomic<float>* ceilingParam = nullptr;
+    std::atomic<float>* matchParam = nullptr;
     juce::AudioParameterBool* bypassParam = nullptr;
-    juce::SmoothedValue<float> gain { 1.0f };
+
+    volimit::TruePeakLimiter limiter;
+    volimit::LoudnessMatcher matcher;
+    volimit::TruePeakLimiter::Interp outMeter[volimit::kMaxChannels];
+    std::vector<float> dryDelay[volimit::kMaxChannels];
+    int dryPos = 0;
+
+    juce::SmoothedValue<float> ceilingDb { volimit::kCeilingDefaultDb };
+    juce::SmoothedValue<float> bypassMix { 0.0f };              // 0 = processed, 1 = dry
+    float matchGainDb = 0.0f, matchCoef = 0.0f;                 // gain applied, gliding to its target
+    float learnedAtCeiling = volimit::kCeilingDefaultDb;
+
+    // The learned match gain is saved with the session. Hand-over between threads:
+    std::atomic<float> learnedMatchDb { 0.0f };                 // audio -> state
+    std::atomic<float> restoredMatchDb { -1.0f };               // state -> audio, -1 = nothing new
+    std::atomic<bool> clearMaxPeak { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VOLimitProcessor)
 };

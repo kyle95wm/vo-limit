@@ -5,12 +5,10 @@
 #include "BrandLookAndFeel.h"
 #include "UpdateFooter.h"
 
-// Window layout (see CONVENTIONS.md):
-//   header  - plugin name top-left (bold 22), version top-right, one-line subtitle
-//   body    - the controls, accent colour for values/arcs
-//   pills   - Bypass (and other switches) as a row of pill toggles above the footer
-//   footer  - shared UpdateFooter: divider, update status, Check/Download, auto toggle
-class VOLimitEditor : public juce::AudioProcessorEditor
+// Ceiling knob on the left; output true peak and gain reduction meters on the
+// right, with the numbers underneath; Match and Bypass pills above the footer.
+class VOLimitEditor : public juce::AudioProcessorEditor,
+                      private juce::Timer
 {
 public:
     explicit VOLimitEditor (VOLimitProcessor&);
@@ -18,17 +16,27 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
 
 private:
-    [[maybe_unused]] VOLimitProcessor& audioProcessor;  // for meters, parameters, etc.
+    void timerCallback() override;
+    void drawMeters (juce::Graphics&);
+
+    VOLimitProcessor& audioProcessor;
     brand::LookAndFeel lnf;
 
     juce::Slider knob;
-    juce::ToggleButton bypassButton { "Bypass" };
+    juce::ToggleButton matchButton { "Match" }, bypassButton { "Bypass" };
     UpdateFooter footer;
+    juce::TooltipWindow tooltips { this };
+
+    juce::Rectangle<int> meterPanel, knobCaption;
+    float levelDb[volimit::kMaxChannels] { -100.0f, -100.0f };
+    float maxPeakDb = -200.0f, reductionDb = 0.0f, matchDb = 0.0f;
+    int channels = 2;
 
     juce::AudioProcessorValueTreeState::SliderAttachment knobAttachment;
-    juce::AudioProcessorValueTreeState::ButtonAttachment bypassAttachment;
+    juce::AudioProcessorValueTreeState::ButtonAttachment matchAttachment, bypassAttachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VOLimitEditor)
 };

@@ -12,7 +12,7 @@ set(VO_LIMIT_BUNDLE_ID   "com.kyle95wm.volimit") # com.kyle95wm.<lowercase produ
 set(VO_LIMIT_GITHUB_REPO "kyle95wm/vo-limit")    # owner/repo the update checker reads
 set(VO_LIMIT_ACCENT      "0xff22d3ee")              # the plugin's one accent colour (ARGB)
 set(VO_LIMIT_DESCRIPTION "Level-matched true-peak limiter for voice-over")
-set(VO_LIMIT_VST3_CATEGORIES Fx)                     # e.g. Fx Dynamics / Fx EQ / Fx Tools
+set(VO_LIMIT_VST3_CATEGORIES Fx Dynamics)                     # e.g. Fx Dynamics / Fx EQ / Fx Tools
 
 # The release workflow passes -DVO_LIMIT_VERSION=<tag without the leading v>,
 # so the version baked into the plugin (and used by the update checker) always
@@ -134,7 +134,15 @@ if(VO_LIMIT_BUILD_TESTS)
         juce::juce_audio_formats
         juce::juce_dsp
         juce::juce_recommended_config_flags)
-    add_test(NAME VOLimitTests COMMAND VOLimitTest)
+    # Independent groups, so `ctest -j` runs them side by side.
+    set(VO_LIMIT_TEST_GROUPS basics memory)
+    foreach(rate 44100 48000 96000)
+        list(APPEND VO_LIMIT_TEST_GROUPS ceiling${rate}
+            match${rate}mono2 match${rate}mono4 match${rate}stereo2 match${rate}stereo4)
+    endforeach()
+    foreach(group ${VO_LIMIT_TEST_GROUPS})
+        add_test(NAME VOLimit.${group} COMMAND VOLimitTest ${group})
+    endforeach()
 endif()
 
 # ---------------------------------------------------------------------------
