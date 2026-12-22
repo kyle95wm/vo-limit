@@ -97,7 +97,7 @@ Buffer makeSpeech (double sr, int channels, double seconds, float peakDb, int se
 // An independent true-peak meter: 16x, 96 taps, Hann window, double precision.
 float truePeakDb (const Buffer& b, int from = 0)
 {
-    constexpr int L = 16, half = 48;
+    static constexpr int L = 16, half = 48;   // static: MSVC needs it to use them in the lambda
     static const auto coef = []
     {
         std::vector<std::vector<double>> c ((size_t) L, std::vector<double> ((size_t) half * 2));
