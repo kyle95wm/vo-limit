@@ -54,11 +54,13 @@ public:
         std::atomic<float> outPeak[volimit::kMaxChannels] {};   // true peak since last read (linear)
         std::atomic<float> maxTruePeak { 0.0f };                // since the last reset (linear)
         std::atomic<float> reduction { 0.0f };                  // max since last read, dB (positive)
+        std::atomic<float> maxReduction { 0.0f };               // since the last reset, dB (positive)
         std::atomic<float> matchDb { 0.0f };                    // gain Match is applying now
         std::atomic<int> channels { 2 };
     };
     Readings readings;
-    void resetMaxTruePeak() noexcept { clearMaxPeak.store (true); }
+    // Stored directly (not on the next block), so it also works while the host is stopped.
+    void resetMaxReadings() noexcept { readings.maxTruePeak.store (0.0f); readings.maxReduction.store (0.0f); }
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -82,7 +84,6 @@ private:
     // The learned match gain is saved with the session. Hand-over between threads:
     std::atomic<float> learnedMatchDb { 0.0f };                 // audio -> state
     std::atomic<float> restoredMatchDb { -1.0f };               // state -> audio, -1 = nothing new
-    std::atomic<bool> clearMaxPeak { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VOLimitProcessor)
 };
