@@ -56,6 +56,7 @@ void VOLimitEditor::timerCallback()
         levelDb[ch] = std::max (volimit::gainToDb (r.outPeak[ch].exchange (0.0f)), levelDb[ch] - kFallDb);
     reductionDb = std::max (r.reduction.exchange (0.0f), std::max (0.0f, reductionDb - kFallDb));
     maxPeakDb = volimit::gainToDb (r.maxTruePeak.load());
+    maxReductionDb = r.maxReduction.load();
     matchDb = r.matchDb.load();
     repaint (meterPanel);
 }
@@ -63,7 +64,7 @@ void VOLimitEditor::timerCallback()
 void VOLimitEditor::mouseDown (const juce::MouseEvent& e)
 {
     if (meterPanel.contains (e.getPosition()))
-        audioProcessor.resetMaxTruePeak();
+        audioProcessor.resetMaxReadings();
 }
 
 void VOLimitEditor::paint (juce::Graphics& g)
@@ -154,7 +155,7 @@ void VOLimitEditor::drawMeters (juce::Graphics& g)
     };
     const bool heard = maxPeakDb > -100.0f;
     line ("TP MAX", heard ? juce::String (maxPeakDb, 1) : "--", heard);
-    line ("GR", reductionDb > 0.05f ? "-" + juce::String (reductionDb, 1) : "0.0", reductionDb > 0.05f);
+    line ("GR MAX", maxReductionDb > 0.05f ? "-" + juce::String (maxReductionDb, 1) : "0.0", maxReductionDb > 0.05f);
     line ("MATCH", matchDb > 0.05f ? "+" + juce::String (matchDb, 1) : "0.0", matchDb > 0.05f,
           matchDb > volimit::kMatchMaxDb - 0.05f ? brand::warn : brand::textMain);   // red: at its limit
 }

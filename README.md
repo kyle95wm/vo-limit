@@ -24,8 +24,9 @@ gone, VOMeter can bring the narration up to its target with less work for its ow
 | Readout | Meaning |
 |---------|---------|
 | OUT | Output true peak per channel, with the ceiling as a red line |
+| GR | Gain reduction right now (the bar). With Match on it includes the reduction of the gain Match added |
 | TP MAX | Highest true peak so far. Click the meters to reset it |
-| GR | Gain reduction. With Match on it includes the reduction of the gain Match added |
+| GR MAX | Most gain reduction so far. Click the meters to reset it |
 | MATCH | The gain Match is adding now. Red when it's at its 6 dB limit |
 
 ## Usage tips

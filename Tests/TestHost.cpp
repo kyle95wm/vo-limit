@@ -227,6 +227,40 @@ void testUnityAgainAfterLimiting()
     CHECK (worst < 1.0e-6f, "gain hasn't returned to unity after a loud passage (error %g)", worst);
 }
 
+void testMaxReadingsHold()
+{
+    // Promise: GR MAX and TP MAX hold the highest value until they're reset.
+    auto p = makeProcessor();
+    setParam (*p, VOLimitProcessor::matchId, 0.0f);
+    auto tone = [] (float gain)
+    {
+        Buffer b (2, 48000);
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < b.getNumSamples(); ++i)
+                b.setSample (ch, i, gain * (float) std::sin (2.0 * kPi * 1000.0 * i / 48000.0));
+        return b;
+    };
+    auto& r = p->readings;
+    processed (*p, tone (1.0f));
+    const float gr = r.maxReduction.load(), tp = r.maxTruePeak.load();
+    CHECK (gr > 5.0f && gr < 7.5f, "0 dBFS into a -6 ceiling gave GR MAX %.2f", gr);
+
+    for (int i = 0; i < 5; ++i) processed (*p, tone (0.1f));   // the slow release lets go; the maximum stays
+    r.reduction.exchange (0.0f);
+    processed (*p, tone (0.1f));
+    CHECK (r.reduction.load() < 0.1f, "the live reading should have fallen back (%.2f)", r.reduction.load());
+    CHECK (r.maxReduction.load() >= gr && r.maxTruePeak.load() >= tp, "the maximum readings should hold");
+
+    p->resetMaxReadings();
+    CHECK (r.maxReduction.load() <= 0.0f && r.maxTruePeak.load() <= 0.0f, "reset should clear the maximums, even when stopped");
+
+    setParam (*p, VOLimitProcessor::bypassId, 1.0f);
+    processed (*p, tone (0.0f));   // let the bypass fade finish
+    p->resetMaxReadings();
+    processed (*p, tone (1.0f));
+    CHECK (r.maxReduction.load() <= 0.0f, "no gain reduction should be held while bypassed");
+}
+
 void testMatchKeepsTheLoudness (double sr, int channels, float shave)
 {
     for (float peakDb : { -11.0f, -1.0f })
@@ -442,6 +476,7 @@ int main (int argc, char** argv)
         testMovingTheKnobStaysUnderTheHigherCeiling();
         testAudioUnderTheCeilingIsUntouched();
         testUnityAgainAfterLimiting();
+        testMaxReadingsHold();
         testBypassIsBitExact();
         testSwitchingIsClickFree();
         testBadInputDoesNotStick();

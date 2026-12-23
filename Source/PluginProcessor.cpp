@@ -108,7 +108,6 @@ void VOLimitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         matcher.relearn();
         learnedAtCeiling = ceilingNow;
     }
-    if (clearMaxPeak.exchange (false)) readings.maxTruePeak.store (0.0f);
 
     float* data[volimit::kMaxChannels] {};
     for (int ch = 0; ch < numCh; ++ch) data[ch] = buffer.getWritePointer (ch);
@@ -161,6 +160,7 @@ void VOLimitProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     readings.channels.store (numCh);
     readings.matchDb.store (matchGainDb);
     raise (readings.reduction, bypassed ? 0.0f : maxReduction);
+    raise (readings.maxReduction, bypassed ? 0.0f : maxReduction);
     for (int ch = 0; ch < numCh; ++ch)
     {
         raise (readings.outPeak[ch], peaks[ch]);

@@ -32,7 +32,7 @@ private:
 
     juce::Rectangle<int> meterPanel, knobCaption;
     float levelDb[volimit::kMaxChannels] { -100.0f, -100.0f };
-    float maxPeakDb = -200.0f, reductionDb = 0.0f, matchDb = 0.0f;
+    float maxPeakDb = -200.0f, reductionDb = 0.0f, maxReductionDb = 0.0f, matchDb = 0.0f;
     int channels = 2;
 
     juce::AudioProcessorValueTreeState::SliderAttachment knobAttachment;
